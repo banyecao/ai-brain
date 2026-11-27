@@ -2,7 +2,8 @@
 
 > 目标：跨电脑、跨 AI 共享同一颗大脑。任何 AI（WorkBuddy/Codex/Claude Code）连上这个仓库，
 > 读一遍就能知道我是谁、我在做什么、我有哪些规矩、踩过哪些坑。
-> 待办：注册 GitHub 账号后推送上去（api.github.com 可通，主站被墙，用 API 推送）。
+> 仓库已上线：https://github.com/banyecao/ai-brain（2026-11-27 首推）
+> 凭证已存本机 Git 凭证管理器，以后推送不用再登录。
 
 ## 结构
 - 个人档案.md —— 我是谁、所在地、账号资产
