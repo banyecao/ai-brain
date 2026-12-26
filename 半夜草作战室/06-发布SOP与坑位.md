@@ -1,0 +1,88 @@
+# 06 · 发布 SOP 与坑位（三平台）
+
+> 汇总 `<BRAIN>/头条运营/发文链路坑位.md`（30 条）、12-24~12-26 jh018 实操新坑。动手前先读 `01-铁律与发布纪律.md` §B/§C。
+
+## 0. 后台真实路由
+
+| 用途 | URL |
+|---|---|
+| 头条图文列表 | `https://mp.toutiao.com/profile_v4/graphic/articles` |
+| 头条视频列表 | `https://mp.toutiao.com/profile_v4/xigua/content-manage-v2`（`graphic/content` 是空壳） |
+| 头条图文编辑 | `/profile_v4/graphic/publish` |
+| 头条视频上传 | `/profile_v4/xigua/upload-video` |
+| 快手作品管理 | `https://cp.kuaishou.com/article/manage/video?status=2&from=publish`（待发布）、`?status=1`（已发布） |
+| 快手发布页 | `https://cp.kuaishou.com/article/publish/video?tab=1` |
+
+## 1. 通用准备
+
+1. 起 CDP Chrome（`<PROFILE>` 登录态），`curl 127.0.0.1:9222/json/version` 确认在线。
+2. 跑 `_jh018_precheck.py` 只读核查现有定时条目（**定时发布同时最多 5 篇**，排第 6 篇会静默挤掉最早创建的那篇；菜单里没有「取消定时」，只能「更多 → 删除作品」）。
+3. 全后台**只留一张编辑页**：多张 publish 页残留会让 `pages[-1]` 抓错页；上传页刷新丢视频。
+4. 所有文件路径用**绝对路径**；`set_input_files` / CDP `DOM.setFileInputFiles` 都只吃绝对路径。
+5. **Playwright `connect_over_cdp` 后不要 `b.close()`**（会关掉整个 CDP Chrome，12-26 连踩两次），只关自己 new 出来的 page。
+
+## 2. 头条图文定时（唯一可靠路径）
+
+- **一律新建文章，不从草稿箱进编辑页**（此前 5 次假成功里已知 4 次是从草稿箱进；未做对照复现，属经验规则）。
+- 两段式：`art_sched.py <proj>`（填稿+开弹窗+回读，**不提交**）→ `art_sched_submit.py <proj> HH:MM`（再核回读→预览并定时发布→最终「定时发布」→抓响应→列表核实）。
+- jh018 用 `_jh018_art_sched.py wXX --submit`；定时弹窗日期不对应时补 `_jh018_art_finish.py wXX`。
+- **落地标志＝列表出现「将于 … 发布 | 审核中」**，不是接口 200；列表文案里没有「定时」二字。
+- 定时弹窗时/分下拉（byte-select）：选项必须 dispatch `mousedown → mouseup → click` 事件序列才选中（`el.click()` 无效）；选完读 `.timer-time` 核对再提交，否则会以默认时间提交成功。
+- 从草稿箱进编辑页后、点发布前**必跑 `ensure_first.py`** 勾「头条首发」并回读。
+- 声明勾「引用AI」；标题 ≤30 字（超限「定时发布」静默无反应）。
+- **插图唯一可行法**：`ClipboardEvent('paste') + DataTransfer + File` 注入 ProseMirror（工具栏按钮无效 / 隐藏 input 无效 / filechooser 不触发）；点「单图」弹「正文图片」选择面板，须 DOM click 选图 + 点「确定」（面板横向溢出视口，mouse 坐标会落空）。
+- `①②③` / `1.` 开头的行会自动转有序列表并卷进后续段落 → 写「判断一：」规避。
+- 封面空 / 表单校验失败 → 底部「定时发布」静默无反应；提交成功标志＝`/mp/agw/article/publish` 200。
+
+## 3. 头条视频定时
+
+- 新开上传页 **6 秒内注入文件不生效**（上传处理器还没挂）→ 轮询等 `input[type=file]` +「点击上传」文案出现后再注入最后一个 file input；优先 `locator.set_input_files()`，CDP `DOM.setFileInputFiles` 可能整批失效。
+- 封面必须走 `.fake-upload-trigger` 弹编辑器（**须真实 click**，`el.click()` 不触发；mask 拦截先 `display:none`）；编辑器内「本地上传」tab → `input[type=file][accept*=image]` 注入 → **「完成裁剪」→「确定」→ 红确定 `button.m-button.red`**（与外层 `btn-sure` 同名「确定」，别点混）→ 确认「完成后无法继续编辑」弹窗。
+- 封面弹层新变体链路：本地上传→注入→下一步/`btn-sure`→编辑器确定→红确定→attached。收尾脚本 `_jh018_cover_fix.py`、`_jh018_ttvid_finish.py`。
+- 封面「已挂上」判断别用「上传封面」文案（提示里本来就有）→ 用「重新上传/更换封面」或弹层是否关闭。
+- **注入前必 `ls` 确认 cover 文件存在**（`&&` 链中断会让生成脚本静默没跑，注入空气不报错）。
+- 「作品声明」→「AI生成」checkbox 必勾。
+- 封面弹层关闭后残留 `byte-modal-mask` 遮罩会吞掉「发布」点击 → 把所有「不含可见按钮」的 mask/dialog `display:none`，再用 JS `el.click()` 点发布绕过 hit-test。
+- **定时发布中的视频不能修改时间**（「修改」灰色禁用）→ 改时间只能「删除作品」重传（确认框也要真实 click 才弹）。
+- 列表页 `inner_text` 纯文本会把相邻条目字段串行交错 → 核实必须按 DOM 块逐条读。
+
+## 4. 快手发布（★ 最后一步留给伟哥）
+
+1. `_jh018_ks_prepare.py wXX`：清蒙层（`react-joyride` / `#main-tours` / `[class*=tour]`）、处理「放弃」草稿弹窗、传视频（等「重新上传」或上传完成）、填描述、选「定时发布」radio、改时间输入框（`2026-12-26 07:30` → Ctrl+A → type → Enter → 确定 → 回读）、展开「作者声明」→ 勾「内容为AI生成」→ 回读。
+2. **新版发布页**：旧表单被 `display:none` 藏且 React 反复重渲染 → 描述用**原子 evaluate**（逐级解除隐藏 + focus + `execCommand('insertText')`），回读要求 len≥30 且含 `#AI`；封面＝JS click `_cover-full-editor` 大框→「上传封面」→CDP 注入→按钮「**确认**」（不是「确定」）。
+3. 描述必须写本期知识点 + # 话题；封面必须传（与视频封面同一张）。
+4. **停在「发布」按钮前**，把标签页 `bring_to_front`（可用 `/json/activate/<id>`），由伟哥本人点。
+5. 若伟哥授权 AI 代点（本次没有），用 `_jh018_ks.py`：发布按钮 `div[class*=_button-primary_]` 需 dispatch `pointerdown→mousedown→pointerup→mouseup→click` 序列，再轮询处理弹窗、跳 `article/manage` 核实。
+
+## 5. 坑位速查（编号沿用发文链路坑位.md）
+
+| # | 坑 | 对策 |
+|---|---|---|
+| 1 | 标题 >30 字定时静默无反应 | 压到 25~30 字 |
+| 2 | 草稿箱进编辑页丢「头条首发」 | `ensure_first.py` |
+| 3/13 | 文章定时 200 假成功 | 新建原生定时两段式，看列表「将于…发布」 |
+| 4 | 视频封面 `.fake-upload-trigger` | 真实 click，AI 声明必勾 |
+| 5 | 定时中的视频不能改时间 | 删作品重传 |
+| 6 | 下拉选项点不中 | mousedown→mouseup→click 序列 |
+| 7 | 定时最多 5 篇 | 第 6 篇挤掉最早的 |
+| 8 | 他人二创频道素材被限流（黄仁勋） | 不用，画面指纹过不了原创判定；该条伟哥拍板不撤留档 |
+| 9 | 插图注入 | ClipboardEvent + DataTransfer |
+| 10/16 | 微头条 | 降级不发，同日 ≤3 条防压推荐 |
+| 14 | 上传页 6 秒内注入失效 | 等上传处理器挂上 |
+| 15 | once 自动化迟到触发 / 休眠不跑 | 发完删用过的 once；优先原生定时 |
+| 17/19 | 封面注入失效 | 先 ls 文件；优先 Playwright set_input_files |
+| 20 | H3/AutoDL 余额不足 | 出片前查余额 |
+| 22 | 残留遮罩吞点击 | 隐藏无按钮 mask/dialog + JS click |
+| 23 | 列表文本串行 | 按 DOM 块逐条读 |
+| 24/25/26 | 发布铁律 / 快手新版表单 / 描述话题 | 见 §4 与 01-B |
+| 28 | 周报封面改版 | 单事件大标题 + 栏目名缩角标 |
+| 29 | 图文封面规则 | 直接用视频封面同一张 |
+
+## 6. 12-26 新增坑
+
+- **`b.close()` 关掉 CDP Chrome**：表现为发布页消失、后台任务通知「chrome.exe completed exit 0」；已去掉该调用，重新拉起浏览器并填回页面。
+- **GSAP 闪罩预设**：`tl.fromTo("#flash",{opacity:.42},…)` 未设 `immediateRender:false` → t=0 即白罩，新闻竖屏前 3 秒灰雾；最终方案直接去掉闪罩改硬切。
+- **新闻圆形头像误用**：角标误用 `refs/avatar_face.jpg`（裁脸图），伟哥当场纠正 → 必须是 `avatar_new_bright2.png`，并用 H3 生成开口说话视频。
+- **双声风险**：H3 数字人片段自带同步原声，接入成片必须撤掉对应外挂 OmniVoice 音轨。
+- **H3 WAV 被拒**：`ref_audio_0` 传 WAV 报 `RequestParameterIsWrong`，统一先 ffmpeg 转 MP3。
+- **HyperFrames `media_missing_id`**：带 `data-start` 的 audio/video 必须有 `id`；渲染锁用 `HYPERFRAMES_RENDER_LOCK=off`，不要批量搬锁文件。
