@@ -32,6 +32,8 @@ agent_created: true
 8. AI 出图右下角有「AI」水印 → 用图前 crop 底部 15%；封面用 `nanobanana-3` **直传 3:4 + 4K**，不许出完图再裁。
 9. **每天 3 篇 ×（图文＋视频）**；微头条默认不写不发（只有伟哥当场说「微头条带上」才写并立即发）。闲鱼不归本会话。
 10. **收尾必做**：当天把新经验／新坑写进 `ai-brain` 并 `git commit + push`；每期视频做完，新知识点追加进 `AI视频技巧` 对应分册并登记。
+11. ★★★ **全站音色最终固定（12-27 伟哥「这次的配音很好 以后就用这个配音的音色和参数来配音…演示片儿里需要人物说的地方也用这个参考音色」）**：唯一锚 `<WORK>/refvideo/jh020_batch/voice020/voice_anchor_020.pt` + OmniVoice + `SEED=3407` + `num_step=32` + 按句生成 + 每句 `loudnorm -16/TP-1.5` 与 `atempo=1.20` + 成片两遍 `loudnorm -14`；适用**正片旁白／新闻口播／竖屏报幕／演示片人物开口台词／数字人配音**。旧锚 `jh017_batch/audio_new/voice_anchor.pt` 与 11-24 IndexTTS2 老约定作废；样板 `ov_020_v5.py`，详见 `01-铁律 §F2`。
+12. ★★★ **含动效作品开工即复刻，一遍过（12-27 伟哥「以后再做这种里面有动效的你就要复刻参考视频，别总自己去瞎弄 效果不好再翻来覆去的弄」）**：先全片 6s 网格普查抽帧 → 直接建具象组件库＋逐句配置 → 原片/我方并排抽帧自评 → 一次小修定稿；**禁止**静态大字卡／章节大图呼吸／抽象流程胶囊等中间形态，不许返工循环。成片定稿后走 `剪映剪辑自动` 加 BGM＋按动效对齐的 SFX（详见 `01-铁律 §D/§G`、`04-制作流水线 §9`）。
 
 ## 3. 真源索引（`<BRAIN>/半夜草作战室/`）
 
@@ -56,9 +58,9 @@ agent_created: true
 | 文风／人格／爆款结构 | `AI今日头条副业引擎`、`卡兹克灵魂`、`写作生产`、`选题炼金` |
 | 视频知识点（光影/景深/运镜/构图/色调/质感） | `AI视频技巧` 知识库（`<WORK>/toutiao-01/knowledge_base/AI视频技巧.md`） |
 | 视频生成与对口型 | `H3视频生成8个模型`（AutoDL 工作流）、`MiniMaxH3视频引擎` |
-| 配乐／音效／字幕／剪辑 | `剪映剪辑自动`、`PR转` |
+| 配乐／音效／字幕／剪辑 | `剪映剪辑自动`（成片定稿必走：BGM 铺底＋按 beat 动效配对应 SFX，草稿与成片同源清单）、`PR转` |
 | 生图 | 漫创 `nanobanana-3`（3:4/4K）、`千问图像提示词工坊`；本地 ComfyUI 走 `ComfyUI引擎` |
-| 配音 | GitHub `bytedance/VoiceStudio` 的 **OmniVoice**（`voice_anchor.pt` + `SEED=3407`） |
+| 配音 | GitHub `bytedance/VoiceStudio` 的 **OmniVoice**，★ 12-27 最终固定 `voice020/voice_anchor_020.pt` + `SEED=3407` + `num_step=32` + `atempo=1.20`（全部开口含演示片人物台词，见 §2 第 11 条） |
 | 发布 | `自动发布平台引擎`；实际脚本在 `<WORK>/toutiao-01/_jh018_*.py` |
 | 参考视频下载／ASR | `douyin-media-automation`、`faster-whisper`、系统 `AudioTranscribe` |
 
