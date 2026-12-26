@@ -87,3 +87,4 @@
 - **双声风险**：H3 数字人片段自带同步原声，接入成片必须撤掉对应外挂 OmniVoice 音轨。
 - **H3 WAV 被拒**：`ref_audio_0` 传 WAV 报 `RequestParameterIsWrong`，统一先 ffmpeg 转 MP3。
 - **HyperFrames `media_missing_id`**：带 `data-start` 的 audio/video 必须有 `id`；渲染锁用 `HYPERFRAMES_RENDER_LOCK=off`，不要批量搬锁文件。
+- **★ 16:9 封面被压扁（伟哥 12-26 当场指出）**：NANO3 带竖版锁脸参考图时忽略 `size`、返回竖图，脚本 `resize((1920,1080))` 直接拉伸 → 人物与场景横向压扁。修复＝先合成 `ref_wide.png`（16:9 横版参考图）让模型直出 16:9；脚本加比例守卫，不符就重抽/报错，永不拉伸。叠字同步缩小（16:9 档 `chan_sz:78`、`pair_sz:42`）。探测脚本 `jh019_batch/probe_16x9.py` 四条并发验证：横版参考图 NANO3、裸文生图 NANO3、IMAGE2.6 均直出 1.778；`/v1/images/edits` 扩图那条 400 不可用。
